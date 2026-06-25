@@ -1,57 +1,62 @@
-﻿using ERP.AdminApp.Models;
+using System.Net.Http.Json;
+using System.Net.Http.Headers;
+using ERP.AdminApp.Models;
 
 namespace ERP.AdminApp.Services;
 
 public class ProductService
 {
-    // ⚠️ علم مؤقت: لما زميلك يخلص الـ API الحقيقي، غيّري القيمة دي لـ false
-    private const bool UseMockData = true;
+    private readonly HttpClient _httpClient;
 
-    private static readonly List<Product> _mockProducts = new()
+    public ProductService()
     {
-        new Product { Id = 1, SKU = "SKU-001", Name = "زيت عافية 1.5 لتر", CategoryName = "زيوت", CurrentQty = 120, SafeStockQty = 20, BasePrice = 85.50m, PurchasePrice = 70m, IsActive = true },
-        new Product { Id = 2, SKU = "SKU-002", Name = "أرز مصري 5 كيلو", CategoryName = "حبوب", CurrentQty = 8, SafeStockQty = 15, BasePrice = 120m, PurchasePrice = 95m, IsActive = true },
-        new Product { Id = 3, SKU = "SKU-003", Name = "سكر أبيض 1 كيلو", CategoryName = "سكريات", CurrentQty = 200, SafeStockQty = 30, BasePrice = 28m, PurchasePrice = 22m, IsActive = true },
-        new Product { Id = 4, SKU = "SKU-004", Name = "شاي العروسة 250 جرام", CategoryName = "مشروبات", CurrentQty = 45, SafeStockQty = 10, BasePrice = 35m, PurchasePrice = 27m, IsActive = true },
-        new Product { Id = 5, SKU = "SKU-005", Name = "معكرونة 400 جرام", CategoryName = "حبوب", CurrentQty = 0, SafeStockQty = 25, BasePrice = 18m, PurchasePrice = 14m, IsActive = false },
-    };
-
-    public async Task<bool> AddProductAsync(CreateProductRequest request, string categoryName)
-    {
-        if (UseMockData)
+        var handler = new HttpClientHandler
         {
-            await Task.Delay(500);
+            ServerCertificateCustomValidationCallback = (_, _, _, _) => true
+        };
 
-            int newId = _mockProducts.Max(p => p.Id) + 1;
-            _mockProducts.Add(new Product
-            {
-                Id = newId,
-                SKU = request.SKU,
-                Name = request.Name,
-                CategoryName = categoryName,
-                CurrentQty = 0,
-                SafeStockQty = request.SafeStockQty,
-                BasePrice = request.BasePrice,
-                PurchasePrice = request.PurchasePrice,
-                IsActive = true
-            });
+        _httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri(ApiConfig.BaseUrl),
+            Timeout = TimeSpan.FromSeconds(20)
+        };
+    }
 
-            return true;
+    private void SetAuthHeader()
+    {
+        var token = Preferences.Get("AuthToken", string.Empty);
+        if (!string.IsNullOrEmpty(token))
+        {
+            _httpClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
         }
-
-        // 🌐 هنا هيتحط الكود الحقيقي لاحقاً (POST /api/products)
-        return false;
     }
 
     public async Task<List<Product>> GetAllProductsAsync()
     {
-        if (UseMockData)
+        try
         {
-            await Task.Delay(500);
-            return _mockProducts;
+            SetAuthHeader();
+            var products = await _httpClient.GetFromJsonAsync<List<Product>>("api/products");
+            return products ?? new List<Product>();
         }
+        catch
+        {
+            return new List<Product>();
+        }
+    }
 
-        // 🌐 هنا هيتحط الكود الحقيقي لاحقاً (GET /api/products)
-        return new List<Product>();
+    public async Task<bool> AddProductAsync(CreateProductRequest request, string categoryName)
+    {
+        try
+        {
+            SetAuthHeader();
+            var response = await _httpClient.PostAsJsonAsync("api/products", request);
+            return response.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
