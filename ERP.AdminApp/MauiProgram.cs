@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
+using ERP.AdminApp.Data;
 using ERP.AdminApp.Services;
 
 namespace ERP.AdminApp;
@@ -20,12 +22,24 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
-        builder.Services.AddSingleton<AuthService>();
+        var dbPath = Path.Combine(FileSystem.AppDataDirectory, "erp.db");
+        builder.Services.AddDbContext<LocalDbContext>(options =>
+            options.UseSqlite($"Data Source={dbPath}"));
+
         builder.Services.AddSingleton<ProductService>();
+        builder.Services.AddTransient<AuthService>();
         builder.Services.AddTransient<Views.LoginPage>();
         builder.Services.AddTransient<Views.ProductsPage>();
         builder.Services.AddTransient<Views.AddProductPage>();
 
-        return builder.Build();
+        var app = builder.Build();
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+            context.SeedAsync().GetAwaiter().GetResult();
+        }
+
+        return app;
     }
 }

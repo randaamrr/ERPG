@@ -1,3 +1,4 @@
+using ERP.API.Services;
 using ERP.Infrastructure;
 using ERP.Infrastructure.Data;
 
@@ -6,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHostedService<ServerDiscoveryService>();
 
 builder.Services.AddCors(options =>
 {

@@ -1,48 +1,40 @@
-using System.Net.Http.Json;
+using ERP.AdminApp.Data;
 using ERP.AdminApp.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace ERP.AdminApp.Services;
 
 public class AuthService
 {
-    private readonly HttpClient _httpClient;
+    private readonly LocalDbContext _context;
 
-    public AuthService()
+    public AuthService(LocalDbContext context)
     {
-        var handler = new HttpClientHandler
-        {
-            ServerCertificateCustomValidationCallback = (_, _, _, _) => true
-        };
-
-        _httpClient = new HttpClient(handler)
-        {
-            BaseAddress = new Uri(ApiConfig.BaseUrl),
-            Timeout = TimeSpan.FromSeconds(20)
-        };
+        _context = context;
     }
 
     public async Task<AuthResponse> LoginAsync(string username, string password)
     {
         try
         {
-            var request = new LoginRequest
-            {
-                Username = username,
-                Password = password
-            };
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.Username == username && u.IsActive);
 
-            var response = await _httpClient.PostAsJsonAsync("api/auth/login", request);
-
-            if (response.IsSuccessStatusCode)
+            if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
             {
-                var result = await response.Content.ReadFromJsonAsync<AuthResponse>();
-                return result ?? new AuthResponse { Success = false, Message = "استجابة غير متوقعة من السيرفر" };
+                return new AuthResponse
+                {
+                    Success = false,
+                    Message = "اسم المستخدم أو كلمة المرور غير صحيحة"
+                };
             }
 
             return new AuthResponse
             {
-                Success = false,
-                Message = "اسم المستخدم أو كلمة المرور غير صحيحة"
+                Success = true,
+                Token = user.Id.ToString(),
+                Message = "تم تسجيل الدخول بنجاح",
+                Role = user.Role
             };
         }
         catch (Exception ex)
@@ -50,33 +42,15 @@ public class AuthService
             return new AuthResponse
             {
                 Success = false,
-                Message = $"خطأ في الاتصال بالسيرفر: {ex.Message}"
+                Message = $"خطأ: {ex.Message}"
             };
         }
     }
 
-    public async Task<bool> LogoutAsync()
+    public Task<bool> LogoutAsync()
     {
-        try
-        {
-            var token = Preferences.Get("AuthToken", string.Empty);
-            if (!string.IsNullOrEmpty(token))
-            {
-                _httpClient.DefaultRequestHeaders.Authorization =
-                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            }
-
-            await _httpClient.PostAsync("api/auth/logout", null);
-
-            Preferences.Remove("AuthToken");
-            Preferences.Remove("UserRole");
-            return true;
-        }
-        catch
-        {
-            Preferences.Remove("AuthToken");
-            Preferences.Remove("UserRole");
-            return true;
-        }
+        Preferences.Remove("AuthToken");
+        Preferences.Remove("UserRole");
+        return Task.FromResult(true);
     }
 }
