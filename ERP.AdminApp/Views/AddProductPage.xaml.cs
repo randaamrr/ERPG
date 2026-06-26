@@ -13,6 +13,11 @@ public partial class AddProductPage : ContentPage
         _productService = productService;
     }
 
+    private async void OnBackClicked(object sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync("..");
+    }
+
     private async void OnSaveClicked(object sender, EventArgs e)
     {
         ErrorLabel.IsVisible = false;

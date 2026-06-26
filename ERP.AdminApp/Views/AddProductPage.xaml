@@ -8,6 +8,12 @@
         <ScrollView>
             <VerticalStackLayout Padding="20" Spacing="12">
 
+                <Button Text="⬅ رجوع"
+                        Clicked="OnBackClicked"
+                        HorizontalOptions="Start"
+                        BackgroundColor="Transparent"
+                        TextColor="Black" />
+
                 <Label Text="كود الصنف (SKU)" FontSize="14" />
                 <Entry x:Name="SkuEntry" Placeholder="مثال: SKU-006" />
 
